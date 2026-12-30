@@ -62,6 +62,18 @@ const isVideo = (src: string) => /\.(mp4|webm|ogg)(\?.*)?$/i.test(src);
   style="min-height: 100vh;"
   aria-label="Hero section"
 >
+  <script is:inline>
+    // Decide before parsing the text so it never flashes before fading in.
+    try {
+      if (!sessionStorage.getItem('hero-visited')) {
+        sessionStorage.setItem('hero-visited', '1');
+        document.currentScript.parentElement.setAttribute('data-first-visit', '');
+      }
+    } catch {
+      // Storage unavailable: keep the hero visible and the slideshow manual.
+    }
+  </script>
+
   <!-- ── WALLPAPER SLIDES ───────────────────────────────────────────── -->
   <div id="hero-slides" class="absolute inset-0">
     {slides.map((slide, i) => (
@@ -112,15 +124,15 @@ const isVideo = (src: string) => /\.(mp4|webm|ogg)(\?.*)?$/i.test(src);
   >
     <!-- Greeting line -->
     {greeting && (
-      <p class="text-white/85 text-[13px] font-medium mb-3 flex items-center gap-2 tracking-wide drop-shadow">
+      <p class="hero-enter text-white/85 text-[13px] font-medium mb-3 flex items-center gap-2 tracking-wide drop-shadow">
         {greeting}
       </p>
     )}
 
     <!-- Main title -->
     <h1
-      class="text-white font-black leading-[1.05] tracking-tight mb-3"
-      style="font-size: clamp(2.6rem, 6.5vw, 4.5rem); text-shadow: 0 2px 28px rgba(0,0,0,0.45);"
+      class="hero-enter text-white font-black leading-[1.05] tracking-tight mb-3"
+      style="--enter-delay: 80ms; font-size: clamp(2.6rem, 6.5vw, 4.5rem); text-shadow: 0 2px 28px rgba(0,0,0,0.45);"
     >
       {title}
     </h1>
@@ -128,15 +140,15 @@ const isVideo = (src: string) => /\.(mp4|webm|ogg)(\?.*)?$/i.test(src);
     <!-- Tagline -->
     {tagline && (
       <p
-        class="text-white/75 font-medium tracking-wide mb-7"
-        style="font-size: clamp(0.85rem, 1.6vw, 1rem);"
+        class="hero-enter text-white/75 font-medium tracking-wide mb-7"
+        style="--enter-delay: 160ms; font-size: clamp(0.85rem, 1.6vw, 1rem);"
       >
         {tagline}
       </p>
     )}
 
     <!-- ── CTA ROW ──────────────────────────────────────────────────── -->
-    <div class="flex items-center gap-3 flex-wrap justify-center">
+    <div class="hero-enter flex items-center gap-3 flex-wrap justify-center" style="--enter-delay: 240ms;">
       <!-- Primary: Browse Work (teal solid) -->
       <a
         href={primaryCta.href}
@@ -167,8 +179,8 @@ const isVideo = (src: string) => /\.(mp4|webm|ogg)(\?.*)?$/i.test(src);
   {slides.length > 0 && (
     <div
       id="hero-dots"
-      class="absolute z-20 flex items-center gap-2 left-1/2 -translate-x-1/2 px-3 py-2 rounded-full bg-[#24231f]/45 backdrop-blur-md border border-white/10"
-      style="bottom: 80px;"
+      class="hero-enter absolute z-20 flex items-center gap-2 left-1/2 -translate-x-1/2 px-3 py-2 rounded-full bg-[#24231f]/45 backdrop-blur-md border border-white/10"
+      style="--enter-delay: 320ms; bottom: 80px;"
       aria-label="Slide indicators"
     >
       <!-- Prev -->
@@ -225,6 +237,17 @@ const isVideo = (src: string) => /\.(mp4|webm|ogg)(\?.*)?$/i.test(src);
 </section>
 
 <style>
+  @media (prefers-reduced-motion: no-preference) {
+    [data-first-visit] .hero-enter {
+      animation: heroEnter 600ms theme('transitionTimingFunction.site') var(--enter-delay, 0ms) backwards;
+    }
+  }
+
+  /* Independent translate preserves the slide controls' horizontal transform. */
+  @keyframes heroEnter {
+    from { opacity: 0; translate: 0 12px; }
+  }
+
   @keyframes scrollPulse {
     0%, 100% { opacity: 0.4; transform: scaleY(1); }
     50%       { opacity: 0.9; transform: scaleY(1.15); }
@@ -271,9 +294,13 @@ const isVideo = (src: string) => /\.(mp4|webm|ogg)(\?.*)?$/i.test(src);
   nextBtn?.addEventListener('click', () => goTo(current + 1));
 
   // Auto-advance on first visit only
-  if (total > 1 && !sessionStorage.getItem('hero-visited')) {
-    sessionStorage.setItem('hero-visited', '1');
-    setInterval(() => goTo(current + 1), 6000);
+  if (section.hasAttribute('data-first-visit')) {
+    if (total > 1) setInterval(() => goTo(current + 1), 6000);
+
+    // Reveal focused controls immediately and don't replay when motion is re-enabled.
+    const finishEntrance = () => section.removeAttribute('data-first-visit');
+    section.addEventListener('focusin', finishEntrance, { once: true });
+    window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', finishEntrance, { once: true });
   }
 
   // ── Dismiss button: simple fade-hide of itself ─────────────────────
